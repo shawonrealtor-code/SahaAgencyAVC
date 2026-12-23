@@ -38,9 +38,10 @@ const avatar = new VideoConcierge($('#avatar'), {
     preloadAnswers();
   },
   onError: () => {
+    // Usually the screen opened before the video server was ready: wait and reload.
     loading.querySelector('span:last-child').textContent =
-      'Could not load the concierge videos. Check the public/videos folder.';
-    loading.querySelector('.spinner').hidden = true;
+      'Could not load the concierge videos. Trying again in 20 seconds…';
+    setTimeout(() => window.location.reload(), 20000);
   },
 });
 
@@ -338,8 +339,12 @@ function scheduleIdleReset() {
 /* ---------- brand + clock ---------- */
 
 const logo = $('#brand-logo');
-logo.addEventListener('load', () => kiosk.classList.add('has-logo'));
-logo.addEventListener('error', () => logo.remove());
+const showLogo = () => kiosk.classList.add('has-logo');
+if (logo.complete && logo.naturalWidth) showLogo(); // already loaded from cache
+else {
+  logo.addEventListener('load', showLogo);
+  logo.addEventListener('error', () => logo.remove());
+}
 
 const clock = $('#clock');
 function updateClock() {
@@ -381,10 +386,20 @@ async function watchBackend() {
     await refreshApiBase();
     ok = await checkHealth();
   }
+  const wasOffline = kiosk.classList.contains('offline');
   kiosk.classList.toggle('offline', !ok);
+  if (ok && wasOffline && kiosk.classList.contains('avatar-ready')) preloadAnswers(); // back online
   const shown = $('#status').dataset.state;
   if (state === 'idle' && (!ok || shown === 'offline')) status.set(ok ? 'idle' : 'offline');
 }
 apiBase().then((base) => console.info('[AVC] backend:', base || '(same address as this page)'));
-watchBackend();
-setInterval(() => { if (state === 'idle') watchBackend(); }, 30000);
+watchBackend().then(scheduleWatch);
+let watchTimer = null;
+function scheduleWatch() {
+  clearTimeout(watchTimer);
+  const offline = kiosk.classList.contains('offline');
+  watchTimer = setTimeout(async () => {
+    if (state === 'idle') await watchBackend();
+    scheduleWatch();
+  }, offline ? 10000 : 30000); // look again sooner while the backend is down
+}

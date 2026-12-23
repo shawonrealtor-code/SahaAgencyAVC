@@ -176,7 +176,7 @@ h1, p { margin: 0; }
 }
 .brand-mark img { width: 100%; height: 100%; object-fit: contain; display: none; }
 .has-logo .brand-mark { background: #fff; }
-.has-logo .brand-mark img { display: block; }
+.has-logo .brand-mark img { display: block; padding: 14%; box-sizing: border-box; }
 .has-logo .brand-monogram { display: none; }
 .brand-monogram {
   font-family: var(--serif);
