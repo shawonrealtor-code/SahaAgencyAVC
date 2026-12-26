@@ -224,7 +224,7 @@ h1, p { margin: 0; }
   background: var(--ok);
   box-shadow: 0 0 0 3px rgba(63, 138, 99, 0.18);
 }
-.offline .meta-label::before { background: var(--danger); box-shadow: 0 0 0 3px rgba(180, 72, 60, 0.18); }
+.offline .meta-label::before { background: #d4a24c; box-shadow: 0 0 0 3px rgba(212, 162, 76, 0.18); }
 .meta-clock { font-size: clamp(11px, 1.3vmin, 14px); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* dock */

@@ -4,6 +4,7 @@ import { VideoConcierge } from './components/VideoConcierge.js';
 import { MicrophoneButton } from './components/MicrophoneButton.js';
 import { ConversationPanel } from './components/ConversationPanel.js';
 import { StatusIndicator } from './components/StatusIndicator.js';
+import { loadOffline, speakWithBrowser, stopBrowserVoice } from './services/offline.js';
 import { askConcierge, getVoice, videoExists, checkHealth, getLibrary, apiBase, refreshApiBase } from './services/api.js';
 import { SpeechInput, speechErrorMessage } from './services/speech.js';
 
@@ -163,7 +164,20 @@ async function ask(question) {
   setState('thinking');
 
   try {
-    const result = await askConcierge(text, controller.signal);
+    if (kiosk.classList.contains('offline')) {      // office PC unreachable: answer from the page itself
+      await answerOffline(text, controller);
+      return;
+    }
+    let result;
+    try {
+      result = await askConcierge(text, controller.signal);
+    } catch (error) {
+      if (request !== controller) return;
+      if (error?.name !== 'AbortError' && !/failed to fetch|networkerror|load failed|not reachable|HTTP 5/i.test(String(error?.message))) throw error;
+      kiosk.classList.add('offline');
+      await answerOffline(text, controller);
+      return;
+    }
     if (request !== controller) return; // a newer question replaced this one
     panel.showAnswer(result.answer);
 
@@ -191,9 +205,30 @@ async function ask(question) {
   }
 }
 
+// Offline mode: answer from public/offline.json when the backend can't be reached.
+const OFFLINE_SORRY = "I can't look that up right now. Please call us at (703) 627-0444, and an advisor will help you.";
+async function answerOffline(text, controller) {
+  const matcher = await loadOffline();
+  if (request !== controller) return;
+  const hit = matcher?.find(text);
+  const answer = hit ? hit.text : OFFLINE_SORRY;
+  panel.showAnswer(answer);
+  if (hit?.videos?.length && (await playPremade(hit.videos, controller))) return;
+  if (request !== controller) return;
+  const spoken = speakWithBrowser(hit ? hit.speech : OFFLINE_SORRY, {
+    onStart: () => { if (request === controller || request === null) setState('speaking'); },
+    onEnd: () => { if (state === 'speaking') setState('idle'); },
+  });
+  setState(spoken ? 'speaking' : 'idle');
+}
+
 // Download every premade answer video in the background so answers start instantly.
 async function preloadAnswers() {
-  const library = await getLibrary();
+  let library = await getLibrary();
+  if (!library.length) {                            // backend away: take the video list from offline.json
+    const matcher = await loadOffline();
+    library = matcher ? [{ videos: matcher.videos() }] : [];
+  }
   const urls = library.flatMap((entry) => entry.videos || []).map((v) => CONFIG.VIDEO_BASE + v);
   await avatar.preloadLibrary(urls);
   if (import.meta.env.DEV) {
@@ -248,6 +283,7 @@ async function playAnswer(blob) {
 }
 
 function stopSpeaking() {
+  stopBrowserVoice();
   if (avatar.clipPlaying) avatar.endClips();
   if (!audio.paused) audio.pause();
   audio.currentTime = 0;
@@ -390,7 +426,7 @@ async function watchBackend() {
   kiosk.classList.toggle('offline', !ok);
   if (ok && wasOffline && kiosk.classList.contains('avatar-ready')) preloadAnswers(); // back online
   const shown = $('#status').dataset.state;
-  if (state === 'idle' && (!ok || shown === 'offline')) status.set(ok ? 'idle' : 'offline');
+  if (state === 'idle' && shown === 'offline') status.set('idle'); // offline mode still answers
 }
 apiBase().then((base) => console.info('[AVC] backend:', base || '(same address as this page)'));
 watchBackend().then(scheduleWatch);

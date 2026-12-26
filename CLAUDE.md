@@ -102,6 +102,14 @@ Doc: https://claude.ai/artifact/3TdhfjuLaDDaTSZCBx3zGw
   10 s (30 s when online) and re-preloads answer videos when the backend comes back.
 - Logo: public/saha-logo.png (emblem crop for the round badge), public/saha-logo-full.png (full logo).
 
+## Offline mode (Dec 26)
+- When the backend is unreachable the screen still answers: `avatar-frontend/public/offline.json` (built by
+  `tools/build_offline.py`) holds all prepared answers + the matcher's word lists; `src/services/offline.js`
+  is a line-for-line JS port of faq.py (verified identical scores), threshold 0.45, plus exact-match.
+  Video answers play their clips; FAQ answers use the browser's speechSynthesis voice; no match -> "call (703) 627-0444".
+  The status stays "Tap to speak" (no red offline badge); header dot turns amber.
+- Rebuild order now: edit sources -> build_avc_videos.py (if AVC changed) -> build_faq.py -> build_offline.py -> tests -> push.
+
 ## Live setup (Dec 26)
 - sahaagency.com DNS moved to Cloudflare (nameservers izabella/miles.ns.cloudflare.com, account shawonrealtor@gmail.com); all records DNS only, site still on Hostinger.
 - avc.sahaagency.com = parked domain on the Hostinger web app "securepayllc.com" (Vite, root avatar-frontend, auto-deploys from GitHub). securepayllc.com/ 301-redirects to avc.sahaagency.com.
