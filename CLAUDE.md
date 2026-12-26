@@ -102,6 +102,13 @@ Doc: https://claude.ai/artifact/3TdhfjuLaDDaTSZCBx3zGw
   10 s (30 s when online) and re-preloads answer videos when the backend comes back.
 - Logo: public/saha-logo.png (emblem crop for the round badge), public/saha-logo-full.png (full logo).
 
+## Live setup (Dec 26)
+- sahaagency.com DNS moved to Cloudflare (nameservers izabella/miles.ns.cloudflare.com, account shawonrealtor@gmail.com); all records DNS only, site still on Hostinger.
+- avc.sahaagency.com = parked domain on the Hostinger web app "securepayllc.com" (Vite, root avatar-frontend, auto-deploys from GitHub). securepayllc.com/ 301-redirects to avc.sahaagency.com.
+- api.sahaagency.com = Cloudflare named tunnel saha-avc (id 330d1fe8-d30d-4a4b-a95d-21e58d7b8ddb) -> 127.0.0.1:8081. Config C:\ProgramData\SahaAVC\cloudflared\config.yml on office PC.
+- Office PC project folder is C:\Saha_AVC_3.1\Saha AVC 3.1. The cloudflared Windows service got stuck in StopPending; tunnel currently runs as a minimized cloudflared window (don't close it). After a reboot the service should start with the new config.
+- Remote Desktop typing drops Shift (no : _ * capitals); use Tab completion and cd \ when typing commands remotely.
+
 ## Open / next
 - Office PC must run `UPDATE.ps1` to get latest.
 - Make the 87 Flow clips in CLIP_CHECKLIST.md (84 AVC + greeting/who_are_you re-records + not_sure, prompts in
