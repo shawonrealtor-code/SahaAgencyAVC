@@ -22,7 +22,7 @@ Visitor -> Screen (Vite vanilla JS, Chrome kiosk)  -> Backend FastAPI (Docker sa
                                                         -> Ollama qwen3:8b (host.docker.internal:11434)
                                                         -> Kokoro TTS :8880 voice af_heart (kokoro-fastapi image)
                                                         -> copy of sahaagency.com (refreshed every 6 h)
-Phones/laptops -> securepayllc.com (Hostinger auto-deploys repo) -> backend via ngrok static domain
+Phones/laptops -> avc.sahaagency.com (Hostinger auto-deploys repo; securepayllc.com being retired) -> backend via api.sahaagency.com (Cloudflare named tunnel, Windows service; CLOUDFLARE-SETUP.ps1), ngrok static domain as backup
 ```
 - ngrok account: mysecuresoftware1 (Gmail mysecuresoftware1@gmail.com), static domain
   `retorted-sprite-sprinkler.ngrok-free.dev` -> localhost:8081. Written in `avatar-frontend/public/backend.json`.

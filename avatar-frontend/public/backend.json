@@ -1,3 +1,6 @@
 {
-  "api": "https://retorted-sprite-sprinkler.ngrok-free.dev"
+  "api": [
+    "https://api.sahaagency.com",
+    "https://retorted-sprite-sprinkler.ngrok-free.dev"
+  ]
 }
