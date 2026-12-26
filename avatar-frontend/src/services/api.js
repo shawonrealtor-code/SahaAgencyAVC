@@ -2,7 +2,8 @@ import { CONFIG } from '../config.js';
 
 // Where the backend (office PC) is. Candidates, in order:
 //   1. ?api=https://... in this page address (for testing; ?api= with nothing clears a remembered one)
-//   2. public/backend.json  {"api": "https://..."}  - the site's setting, edited on GitHub
+//   2. public/backend.json  {"api": "https://..."} or {"api": ["https://main", "https://backup"]}
+//      - the site's setting, edited on GitHub (a list is tried in order)
 //   3. an address remembered on this device from an earlier ?api= link
 //   4. VITE_API_BASE at build time, or CONFIG.API_BASE ('' = same address as the page)
 // The first one that answers /health is used. A remembered address that no longer works is
@@ -32,10 +33,11 @@ async function siteSetting() {
   try {
     const response = await fetch(`/backend.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (response.ok && (response.headers.get('content-type') || '').includes('json')) {
-      return clean((await response.json())?.api);
+      const api = (await response.json())?.api;
+      return (Array.isArray(api) ? api : [api]).map(clean).filter(Boolean);
     }
   } catch { /* no file */ }
-  return '';
+  return [];
 }
 
 async function resolveApiBase() {
@@ -47,7 +49,7 @@ async function resolveApiBase() {
   const setting = await siteSetting();
   const candidates = [...new Set([
     fromUrl?.trim() ? clean(fromUrl) : null,
-    setting || null,
+    ...setting,
     saved || null,
     clean(import.meta.env.VITE_API_BASE || CONFIG.API_BASE),
   ].filter((c) => typeof c === 'string'))];
