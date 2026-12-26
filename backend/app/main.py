@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from app import faq, library, website
+from app import faq, library, questions, website
 from app.knowledge import load_knowledge, load_system_prompt
 
 logging.basicConfig(level=logging.INFO)
@@ -156,22 +156,69 @@ async def ask(request: AskRequest):
         entry = None
     if entry:
         log.info("Premade (exact): %s  <-  %r", entry["id"], question)
+        questions.record(question, "library", "exact", 1.0, (time.perf_counter() - started) * 1000, entry["id"])
         return library_reply(entry, "exact")
 
     found, score, how = await faq.find(question, OLLAMA_URL, OLLAMA_MODEL)
     ms = (time.perf_counter() - started) * 1000
     if found and found["kind"] == "library":
         log.info("Premade (%s %.2f, %.0f ms): %s  <-  %r", how, score, ms, found["entry"]["id"], question)
+        questions.record(question, "library", how, score, ms, found["entry"]["id"])
         return library_reply(found["entry"], how)
     if found:
         e = found["entry"]
         log.info("FAQ (%s %.2f, %.0f ms): %s  <-  %r", how, score, ms, e["id"], question)
+        questions.record(question, "faq", how, score, ms, e["id"])
         return {"source": "faq", "id": e["id"], "answer": e["answer"], "speech": e.get("speech", e["answer"]),
                 "videos": [], "how": how}
 
+    cached = questions.cached_answer(question)
+    if cached:
+        ms = (time.perf_counter() - started) * 1000
+        log.info("Cached AI answer (%.0f ms)  <-  %r", ms, question)
+        questions.record(question, "cached", "cache", score, ms)
+        return {"source": "cached", "answer": cached, "speech": cached, "videos": [], "how": "cache"}
+
     answer = await generate_answer(question)
-    log.info("Live answer (best match %.2f)  <-  %r", score, question)
+    ms = (time.perf_counter() - started) * 1000
+    log.info("Live answer (best match %.2f, %.0f ms)  <-  %r", score, ms, question)
+    questions.remember_answer(question, answer)
+    questions.record(question, "live", "live", score, ms)
     return {"source": "live", "answer": answer, "speech": answer, "videos": [], "how": "live"}
+
+
+class OfflineQuestion(BaseModel):
+    q: str = Field(..., max_length=300)
+    ts: float | None = None
+    matched: str | None = None
+
+
+class OfflineBatch(BaseModel):
+    questions: list[OfflineQuestion] = Field(default_factory=list, max_length=200)
+
+
+async def _answer_offline_questions(items):
+    """Write AI answers for questions the screen couldn't answer offline, so next time they're instant."""
+    for item in items:
+        try:
+            if questions.cached_answer(item.q):
+                continue
+            questions.remember_answer(item.q, await generate_answer(item.q))
+        except Exception as error:  # noqa: BLE001 - background best effort
+            log.warning("Background answer failed for %r: %s", item.q, error)
+
+
+@app.post("/api/questions/offline")
+async def offline_questions(batch: OfflineBatch):
+    """Questions asked while this PC was unreachable, sent later by the screen."""
+    unanswered = []
+    for item in batch.questions:
+        questions.record(item.q, "offline", "offline", 0, 0, item.matched or "", origin="offline", ts=item.ts)
+        if not item.matched:
+            unanswered.append(item)
+    if unanswered:
+        asyncio.create_task(_answer_offline_questions(unanswered[:50]))
+    return {"saved": len(batch.questions), "answering": len(unanswered[:50])}
 
 
 @app.post("/api/chat")

@@ -22,3 +22,7 @@ online-settings.json
 # PC-only autostart files
 autostart-settings.json
 logs/
+
+# Visitor questions and reports stay on the office PC (privacy)
+reports/
+data/faq_candidates.json

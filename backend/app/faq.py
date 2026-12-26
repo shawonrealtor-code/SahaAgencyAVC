@@ -18,6 +18,7 @@ import httpx
 log = logging.getLogger("saha.faq")
 FAQ_FILE = Path("/app/data/faq.json")
 LIBRARY_FILE = Path("/app/data/answer_library.json")
+LEARNED_FILE = Path("/app/data/faq_learned.json")   # answers promoted from the question log
 SKIP_IDS = {"not_sure"}
 
 STRONG = 0.62
@@ -148,7 +149,7 @@ _cache = {"stamp": None, "matcher": None, "answers": {}}
 
 
 def _load():
-    stamp = tuple(p.stat().st_mtime if p.exists() else 0 for p in (FAQ_FILE, LIBRARY_FILE))
+    stamp = tuple(p.stat().st_mtime if p.exists() else 0 for p in (FAQ_FILE, LIBRARY_FILE, LEARNED_FILE))
     if _cache["stamp"] == stamp:
         return _cache["matcher"], _cache["answers"]
     answers, docs = {}, []
@@ -161,8 +162,12 @@ def _load():
             ans = {"key": "lib:" + e["id"], "kind": "library", "entry": e, "text": e["text"]}
             answers[ans["key"]] = ans
             docs += [(q, ans) for q in e.get("questions", [])]
-    if FAQ_FILE.exists():
-        for e in json.loads(FAQ_FILE.read_text(encoding="utf-8")).get("faq", []):
+    faq_entries = []
+    for path in (FAQ_FILE, LEARNED_FILE):
+        if path.exists():
+            faq_entries += json.loads(path.read_text(encoding="utf-8")).get("faq", [])
+    if faq_entries:
+        for e in faq_entries:
             if e.get("video") in library:
                 ans = answers["lib:" + e["video"]]   # same answer as a premade video
             else:

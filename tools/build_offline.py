@@ -13,6 +13,9 @@ from app import faq  # noqa: E402  (same word lists as the backend matcher)
 
 library = json.loads((ROOT / "data/answer_library.json").read_text(encoding="utf-8"))["answers"]
 faqs = json.loads((ROOT / "data/faq.json").read_text(encoding="utf-8"))["faq"]
+learned = ROOT / "data/faq_learned.json"
+if learned.exists():
+    faqs += json.loads(learned.read_text(encoding="utf-8")).get("faq", [])
 
 answers, by_lib = [], {}
 for e in library:

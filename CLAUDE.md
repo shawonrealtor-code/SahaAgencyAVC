@@ -110,6 +110,17 @@ Doc: https://claude.ai/artifact/3TdhfjuLaDDaTSZCBx3zGw
   The status stays "Tap to speak" (no red offline badge); header dot turns amber.
 - Rebuild order now: edit sources -> build_avc_videos.py (if AVC changed) -> build_faq.py -> build_offline.py -> tests -> push.
 
+## Question log + answer cache (Dec 26)
+- Backend `app/questions.py`: every /api/ask is logged to `cache/questions/questions.jsonl` (ts, q, source, how,
+  score, ms, id, origin). Live AI answers are saved in `cache/questions/answers.json` (60 days) and reused:
+  source `cached`. Offline questions arrive via `POST /api/questions/offline` (screen keeps them in localStorage
+  `saha-offline-questions` and sends them when /health is OK); unanswered ones get AI answers in the background.
+- `tools/question_report.py` -> `reports/questions-<date>.md` (ranked unknown questions, AI answer, Google Flow
+  prompt for the top 10) + `data/faq_candidates.json`. `tools/promote_questions.py <id>...` -> `data/faq_learned.json`
+  (backend loads it with faq.json) and rebuilds offline.json. reports/ and faq_candidates.json are gitignored
+  (visitor privacy); UPDATE.ps1 never overwrites faq_learned.json / faq_candidates.json / reports.
+- No public endpoint exposes visitors' questions.
+
 ## Live setup (Dec 26)
 - sahaagency.com DNS moved to Cloudflare (nameservers izabella/miles.ns.cloudflare.com, account shawonrealtor@gmail.com); all records DNS only, site still on Hostinger.
 - avc.sahaagency.com = parked domain on the Hostinger web app "securepayllc.com" (Vite, root avatar-frontend, auto-deploys from GitHub). securepayllc.com/ 301-redirects to avc.sahaagency.com.

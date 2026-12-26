@@ -168,3 +168,30 @@ export async function checkHealth() {
     return false;
   }
 }
+
+// Questions asked while the office PC was unreachable: kept on this device, sent when it's back.
+const QUEUE_KEY = 'saha-offline-questions';
+export function queueOfflineQuestion(q, matched) {
+  store((s) => {
+    const list = JSON.parse(s.getItem(QUEUE_KEY) || '[]');
+    list.push({ q: String(q).slice(0, 300), matched: matched || null, ts: Date.now() / 1000 });
+    s.setItem(QUEUE_KEY, JSON.stringify(list.slice(-200)));
+  });
+}
+export async function flushOfflineQuestions() {
+  const list = store((s) => JSON.parse(s.getItem(QUEUE_KEY) || '[]')) || [];
+  if (!list.length) return 0;
+  try {
+    const response = await request('/api/questions/offline', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questions: list }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return 0;
+    store((s) => s.removeItem(QUEUE_KEY));
+    return list.length;
+  } catch {
+    return 0;
+  }
+}

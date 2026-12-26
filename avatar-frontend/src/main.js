@@ -5,6 +5,7 @@ import { MicrophoneButton } from './components/MicrophoneButton.js';
 import { ConversationPanel } from './components/ConversationPanel.js';
 import { StatusIndicator } from './components/StatusIndicator.js';
 import { loadOffline, speakWithBrowser, stopBrowserVoice } from './services/offline.js';
+import { queueOfflineQuestion, flushOfflineQuestions } from './services/api.js';
 import { askConcierge, getVoice, videoExists, checkHealth, getLibrary, apiBase, refreshApiBase } from './services/api.js';
 import { SpeechInput, speechErrorMessage } from './services/speech.js';
 
@@ -211,6 +212,7 @@ async function answerOffline(text, controller) {
   const matcher = await loadOffline();
   if (request !== controller) return;
   const hit = matcher?.find(text);
+  queueOfflineQuestion(text, hit ? hit.key : null);   // sent to the office PC when it's back
   const answer = hit ? hit.text : OFFLINE_SORRY;
   panel.showAnswer(answer);
   if (hit?.videos?.length && (await playPremade(hit.videos, controller))) return;
@@ -425,6 +427,7 @@ async function watchBackend() {
   const wasOffline = kiosk.classList.contains('offline');
   kiosk.classList.toggle('offline', !ok);
   if (ok && wasOffline && kiosk.classList.contains('avatar-ready')) preloadAnswers(); // back online
+  if (ok) flushOfflineQuestions();
   const shown = $('#status').dataset.state;
   if (state === 'idle' && shown === 'offline') status.set('idle'); // offline mode still answers
 }
