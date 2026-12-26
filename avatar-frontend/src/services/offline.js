@@ -6,7 +6,7 @@ let loading = null;
 
 export function loadOffline() {
   if (!loading) {
-    loading = fetch('/offline.json', { cache: 'no-cache' })
+    loading = fetch(`/offline.json?v=${Math.floor(Date.now() / 3600000)}`, { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => (data ? new Matcher(data) : null))
       .catch(() => null);
